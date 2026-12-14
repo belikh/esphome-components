@@ -10,7 +10,7 @@
    <h1>esphome-components</h1>
 
 .. meta::
-   :description: External ESPHome components. bl0939_xiao reads the BL0939 energy metering chip on the Seeed Studio XIAO 2-Channel Wi-Fi AC Energy Meter. ambz2_uart opens UART0 or UART1 with explicit pins on Realtek RTL8720C modules such as the Tuya WBR1. gaitek is a climate entity for portable air conditioners that speak the GAITEK serial protocol.
+   :description: External ESPHome components. bl0939_xiao reads the BL0939 energy metering chip on the Seeed Studio XIAO 2-Channel Wi-Fi AC Energy Meter. ambz2_uart opens UART0 or UART1 with explicit pins on Realtek RTL8720C modules such as the Tuya WBR1. gaitek is a climate entity for portable air conditioners that speak the GAITEK serial protocol. openmac_wifi wires the blob-free esp32-open-mac Wi-Fi stack into ESPHome ESP-IDF builds.
 
 .. |esp-l| image:: https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/icon/esphome-light.svg#gh-light-mode-only
    :width: 20
@@ -31,7 +31,7 @@
    :width: 20
    :alt:
 
-External ESPHome components. This repo has three.
+External ESPHome components. This repo has four.
 
 ``bl0939_xiao`` is a driver for the BL0939 energy metering chip on the Seeed Studio XIAO 2-Channel Wi-Fi AC Energy Meter (XIAO ESP32-C6). The BL0939 talks UART. The component reads the full register packet and publishes voltage, current, power and energy for both channels, plus derived and chip-level sensors.
 
@@ -39,7 +39,9 @@ External ESPHome components. This repo has three.
 
 ``gaitek`` is a climate entity for portable air conditioners whose Wi-Fi module port speaks the GAITEK serial protocol.
 
-`Install`_ · `Use`_ · `Sensors`_ · `Configuration`_ · `ambz2_uart`_ · `gaitek`_
+``openmac_wifi`` wires the blob-free `esp32-open-mac <https://github.com/belikh/esp32-open-mac>`_ Rust 802.11 MAC and open PHY into ESPHome ``esp-idf`` builds for ``esp32s3`` and ``esp32``.
+
+`Install`_ · `Use`_ · `Sensors`_ · `Configuration`_ · `ambz2_uart`_ · `gaitek`_ · `openmac_wifi`_
 
 |
 
@@ -58,7 +60,7 @@ Add the repo as an external component in your ESPHome YAML:
 
    external_components:
      - source: github://belikh/esphome-components
-       components: [bl0939_xiao, ambz2_uart]
+       components: [bl0939_xiao, ambz2_uart, openmac_wifi]
 
 |
 
@@ -247,6 +249,61 @@ Some portable air conditioners have a port for a Wi-Fi module that speaks the GA
 The entity changes only when the unit reports the new state, so it always shows what the unit is doing. ``components/gaitek/frame.h`` describes the frames.
 
 The component compiles for the Tuya WBR1 and its frame code is tested on a PC. It is not yet tested on a unit.
+
+|
+
+openmac_wifi
+------------
+
+``openmac_wifi`` replaces Espressif's proprietary ``esp_wifi`` and ``esp_phy`` blobs in ESPHome ``esp-idf`` builds with `esp32-open-mac <https://github.com/belikh/esp32-open-mac>`__. It links ``components/esp_wifi``, ``components/esp_phy``, ``components/80211_mac_rust``, and the HAL/PTI coexistence sources with ``CONFIG_APP_NO_BLOBS=y``. Both ``esp32s3`` and ``esp32`` are supported, and the ``+esp`` Xtensa Rust toolchain (``espup`` with ``LIBCLANG_PATH``) is required on the build host.
+
+.. code-block:: yaml
+
+   esp32:
+     board: esp32-s3-devkitc-1
+     variant: esp32s3
+     framework:
+       type: esp-idf
+       sdkconfig_options:
+         CONFIG_APP_NO_BLOBS: "y"
+
+   external_components:
+     - source: github://belikh/esphome-components
+       components: [openmac_wifi]
+
+   openmac_wifi:
+     ht: true
+     ampdu: true
+     hw_crypto: true
+
+   wifi:
+     ssid: !secret wifi_ssid
+     password: !secret wifi_password
+
+.. list-table::
+   :header-rows: 1
+   :widths: 38 62
+
+   * - Option
+     - Meaning
+   * - |cfg-l| |cfg-d| ``path``
+     - Optional local path to an ``esp32-open-mac`` checkout. When omitted, ``openmac_wifi`` clones ``repo`` at ``ref``.
+   * - |cfg-l| |cfg-d| ``repo``, ``ref``
+     - Git repository URL and branch or tag. Defaults to ``https://github.com/belikh/esp32-open-mac.git`` at ``main``.
+   * - |cfg-l| |cfg-d| ``mode``
+     - Initial operating mode: ``STA`` (default), ``AP``, ``APSTA``, or ``MESH``.
+   * - |cfg-l| |cfg-d| ``channel``
+     - Startup 2.4 GHz primary channel from ``1`` to ``13``. Default ``1``.
+   * - |cfg-l| |cfg-d| ``ht``, ``ht40``
+     - Enable 802.11n HT20 (default ``true``) and 40 MHz HT40 bandwidth (default ``false``).
+   * - |cfg-l| |cfg-d| ``ampdu``, ``hw_crypto``
+     - Enable TX A-MPDU / RX Block Ack (default ``true``) and hardware CCMP-128 offload (default ``true``).
+   * - |cfg-l| |cfg-d| ``coex_pti``
+     - Program hardware PTI coexistence registers. Defaults to ``true`` on ``esp32s3`` and ``false`` on ``esp32``.
+   * - |cfg-l| |cfg-d| ``mesh_id``, ``mesh_passphrase``, ``mesh_root``
+     - 802.11s Mesh ID, SAE passphrase, and root RANN flag when ``mode: MESH`` is selected.
+
+`examples/openmac_wifi_esp32s3.yaml <examples/openmac_wifi_esp32s3.yaml>`_ is a complete ESP32-S3 device configuration.
 
 |
 
