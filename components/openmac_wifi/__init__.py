@@ -185,6 +185,8 @@ def _write_openmac_hal_component(repo_dir: Path, hal_dir: Path) -> None:
     hal_dir.mkdir(parents=True, exist_ok=True)
     main_dir = repo_dir / "main"
     main_posix = main_dir.resolve().as_posix()
+    # csi.c arrived after the first esp32-open-mac release, so older checkouts omit it.
+    csi_src = f'        "{main_posix}/csi.c"\n' if (main_dir / "csi.c").is_file() else ""
 
     cmake_text = f"""\
 idf_component_register(
@@ -193,7 +195,7 @@ idf_component_register(
         "{main_posix}/hwinit.c"
         "{main_posix}/coex.c"
         "{main_posix}/coex_pti.c"
-    INCLUDE_DIRS
+{csi_src}    INCLUDE_DIRS
         "{main_posix}"
     REQUIRES
         esp_phy
