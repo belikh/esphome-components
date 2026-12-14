@@ -185,10 +185,11 @@ def _write_openmac_hal_component(repo_dir: Path, hal_dir: Path) -> None:
     hal_dir.mkdir(parents=True, exist_ok=True)
     main_dir = repo_dir / "main"
     main_posix = main_dir.resolve().as_posix()
-    # csi.c arrived after the first esp32-open-mac release, so older checkouts omit it.
-    csi_src = f'        "{main_posix}/csi.c"\n' if (main_dir / "csi.c").is_file() else ""
 
-    cmake_text = f"""\
+    if (main_dir / "hardware.c").is_file():
+        # Legacy C-HAL checkouts of esp32-open-mac
+        csi_src = f'        "{main_posix}/csi.c"\n' if (main_dir / "csi.c").is_file() else ""
+        cmake_text = f"""\
 idf_component_register(
     SRCS
         "{main_posix}/hardware.c"
@@ -219,6 +220,21 @@ idf_component_register(
 
 target_link_libraries(${{COMPONENT_LIB}} INTERFACE "-u rs_crypto_zeroize")
 """
+    else:
+        # 100% pure-Rust esp32-open-mac workspace (HAL/PHY/Wi-Fi all in libopenmac_firmware.a)
+        cmake_text = f"""\
+idf_component_register(
+    INCLUDE_DIRS
+        "{main_posix}"
+    REQUIRES
+        esp_phy
+        esp_timer
+        80211_mac_rust
+        esp_wifi
+)
+
+target_link_libraries(${{COMPONENT_LIB}} INTERFACE "-u rs_crypto_zeroize")
+"""
     write_file_if_changed(hal_dir / "CMakeLists.txt", cmake_text)
 
     kconfig_src = main_dir / "Kconfig"
@@ -243,10 +259,16 @@ async def to_code(config: dict) -> None:
         "components/esp_wifi",
         "components/esp_phy",
         "components/80211_mac_rust",
-        "main/hardware.c",
     ):
         if not (repo_dir / rel).exists():
             raise EsphomeError(f"Missing {rel} in esp32-open-mac directory: {repo_dir}")
+    if not (
+        (repo_dir / "main" / "hardware.c").is_file()
+        or (repo_dir / "rust" / "openmac-firmware" / "Cargo.toml").is_file()
+    ):
+        raise EsphomeError(
+            f"Missing main/hardware.c or rust/openmac-firmware/Cargo.toml in {repo_dir}"
+        )
 
     _ensure_rust_esp_env()
 
