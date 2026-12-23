@@ -1,0 +1,8 @@
+{
+  "project": "esphome-components",
+  "id": "esphome-components",
+  "description": "External ESPHome components for BL0939 energy metering, RTL8720C UART, GAITEK air conditioners, and the blob-free esp32-open-mac radio stack.",
+  "icon": "esphome",
+  "version": "0.1.0",
+  "repo": "https://github.com/belikh/esphome-components"
+}

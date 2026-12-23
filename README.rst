@@ -10,7 +10,7 @@
    <h1>esphome-components</h1>
 
 .. meta::
-   :description: External ESPHome components. bl0939_xiao reads the BL0939 energy metering chip on the Seeed Studio XIAO 2-Channel Wi-Fi AC Energy Meter. ambz2_uart opens UART0 or UART1 with explicit pins on Realtek RTL8720C modules such as the Tuya WBR1. gaitek is a climate entity for portable air conditioners that speak the GAITEK serial protocol. openmac_wifi wires the blob-free esp32-open-mac Wi-Fi stack into ESPHome ESP-IDF builds.
+   :description: External ESPHome components for BL0939 energy metering, RTL8720C UART, GAITEK climate control, and 14 components wrapping the blob-free esp32-open-mac radio stack.
 
 .. |esp-l| image:: https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/icon/esphome-light.svg#gh-light-mode-only
    :width: 20
@@ -31,7 +31,7 @@
    :width: 20
    :alt:
 
-External ESPHome components. This repo has four.
+External ESPHome components. This repo has 17 components: three standalone drivers and 14 components for `esp32-open-mac <https://github.com/belikh/esp32-open-mac>`_.
 
 ``bl0939_xiao`` is a driver for the BL0939 energy metering chip on the Seeed Studio XIAO 2-Channel Wi-Fi AC Energy Meter (XIAO ESP32-C6). The BL0939 talks UART. The component reads the full register packet and publishes voltage, current, power and energy for both channels, plus derived and chip-level sensors.
 
@@ -39,9 +39,9 @@ External ESPHome components. This repo has four.
 
 ``gaitek`` is a climate entity for portable air conditioners whose Wi-Fi module port speaks the GAITEK serial protocol.
 
-``openmac_wifi`` wires the blob-free `esp32-open-mac <https://github.com/belikh/esp32-open-mac>`_ Rust 802.11 MAC and open PHY into ESPHome ``esp-idf`` builds for ``esp32s3`` and ``esp32``.
+``openmac_wifi`` and 13 sibling ``openmac_*`` components wire the blob-free `esp32-open-mac <https://github.com/belikh/esp32-open-mac>`__ Rust radio stack into ESPHome ``esp-idf`` builds for ``esp32s3`` (and ``esp32`` for Wi-Fi).
 
-`Install`_ · `Use`_ · `Sensors`_ · `Configuration`_ · `ambz2_uart`_ · `gaitek`_ · `openmac_wifi`_
+`Install`_ · `Use`_ · `Sensors`_ · `Configuration`_ · `ambz2_uart`_ · `gaitek`_ · `openmac_wifi`_ · `OpenMAC suite`_ · `Docs`_
 
 |
 
@@ -173,7 +173,7 @@ Configuration
    * - |cfg-l| |cfg-d| ``current_reference``, ``voltage_reference``, ``power_reference``, ``energy_reference``
      - Calibration overrides. The defaults are computed from the board's component values, so set these only after measuring against a known load.
 
-The example config follows the board's schematic: two 100 A / 50 mA CTs with 0.6 Ω burden resistors on channels 1 and 2, and a voltage divider of five 22 kΩ resistors into a ZMPT107-1 transformer with a 24.9 Ω burden. If your hardware differs, adjust the references.
+The example config matches the board schematic. It uses two 100 A / 50 mA CTs with 0.6 Ω burden resistors on channels 1 and 2, plus five 22 kΩ voltage resistors into a ZMPT107-1 transformer with a 24.9 Ω burden. If your hardware differs, adjust the references.
 
 |
 
@@ -304,6 +304,73 @@ openmac_wifi
      - 802.11s Mesh ID, SAE passphrase, and root RANN flag when ``mode: MESH`` is selected.
 
 `examples/openmac_wifi_esp32s3.yaml <examples/openmac_wifi_esp32s3.yaml>`_ is a complete ESP32-S3 device configuration.
+
+|
+
+.. raw:: html
+
+   <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-dark.svg"><img alt="" src="https://raw.githubusercontent.com/belikh/design/latest/packages/github/graphics/rule/end-light.svg" width="50%"></picture></p>
+
+|
+
+OpenMAC suite
+-------------
+
+All 13 sibling components depend on ``openmac_wifi`` and target ``esp32s3`` with ``esp-idf`` and ``CONFIG_APP_NO_BLOBS=y``. The analytics components attach spinlock-guarded BLE and CSI fast-path hooks during ``setup()``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 26 24 50
+
+   * - Component
+     - Category
+     - Purpose
+   * - |sen-l| |sen-d| ``openmac_ble``
+     - Core radio
+     - RW-BLE 5.0 advertising, GATT server, scanner, and status sensors.
+   * - |sen-l| |sen-d| ``openmac_csi``
+     - Core radio
+     - Inline CSI extraction and ``AQCI`` v1.1 UDP streaming.
+   * - |cfg-l| |cfg-d| ``openmac_sdr``
+     - Core radio
+     - RX-only 2.0 to 2.8 GHz tuning, bandwidth, gain, CTDO, and LTE scan.
+   * - |sen-l| |sen-d| ``openmac_lte``
+     - Cellular
+     - LTE status, band list, ``MIB``/``SIB`` decode, and loopback.
+   * - |sen-l| |sen-d| ``openmac_elrs``
+     - 2.4 GHz RX
+     - ELRS status and 2.4 GHz scan (rejects sub-GHz tuning).
+   * - |sen-l| |sen-d| ``openmac_rc``
+     - 2.4 GHz RX
+     - Auto-scan DSMX, FASST, AFHDS-2A, and FrSky ACCST D16.
+   * - |sen-l| |sen-d| ``openmac_ism24``
+     - 2.4 GHz RX
+     - Nordic ESB (1/2 Mbps) and ANT+ capture.
+   * - |sen-l| |sen-d| ``openmac_ntn``
+     - S-band RX
+     - 3GPP NTN n256 scan and LEO/MEO/GEO orbit Doppler calculation.
+   * - |cfg-l| |cfg-d| ``openmac_dect``
+     - Metadata
+     - DECT band metadata (host I/Q only; outside native S3 PLL).
+   * - |cfg-l| |cfg-d| ``openmac_dvbt``
+     - Metadata
+     - DVB-T band metadata (host I/Q only; outside native S3 PLL).
+   * - |sen-l| |sen-d| ``openmac_counting``
+     - Analytics
+     - Privacy-safe Wi-Fi/BLE people counting (``wifi_count``, ``ble_count``, ``total_count``, ``dwell_mean``).
+   * - |sen-l| |sen-d| ``openmac_droneid``
+     - Analytics
+     - ASTM F3411-22a OpenDroneID decoder (``detected``, ``packets``, ``latitude``, ``longitude``, ``altitude``).
+   * - |sen-l| |sen-d| ``openmac_sensing``
+     - Analytics
+     - CSI presence, motion, confidence, and distance sensors.
+
+|
+
+Docs
+----
+
+Generated reference pages live in `docs/index.md <docs/index.md>`_ and publish to `docs.jupiter.au <https://docs.jupiter.au/esphome-components/>`_. Source files sit in ``docs-src/``.
 
 |
 
