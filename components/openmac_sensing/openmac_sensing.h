@@ -17,6 +17,7 @@ class OpenMacSensing : public PollingComponent {
   void set_confidence_sensor(sensor::Sensor *s) { this->confidence_sensor_ = s; }
   void set_distance_sensor(sensor::Sensor *s) { this->distance_sensor_ = s; }
 
+  void setup() override;
   void update() override;
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }

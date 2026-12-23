@@ -14,6 +14,7 @@ struct OpenmacSensingStatus {
 };
 
 int openmac_sensing_feed_aqci(const uint8_t *data, size_t len);
+void openmac_esphome_hooks_init(void);
 void openmac_sensing_get_status(OpenmacSensingStatus *out);
 
 }  // extern "C"
@@ -22,6 +23,8 @@ namespace esphome {
 namespace openmac_sensing {
 
 static const char *const TAG = "openmac_sensing";
+
+void OpenMacSensing::setup() { openmac_esphome_hooks_init(); }
 
 bool OpenMacSensing::feed_aqci(const uint8_t *data, size_t len) {
   return openmac_sensing_feed_aqci(data, len) != 0;

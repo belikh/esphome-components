@@ -18,6 +18,7 @@ class OpenMacDroneId : public PollingComponent {
   void set_longitude_sensor(sensor::Sensor *s) { this->longitude_sensor_ = s; }
   void set_altitude_sensor(sensor::Sensor *s) { this->altitude_sensor_ = s; }
 
+  void setup() override;
   void update() override;
   void dump_config() override;
   float get_setup_priority() const override { return setup_priority::AFTER_WIFI; }

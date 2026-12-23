@@ -20,6 +20,7 @@ struct OpenmacCountingSnapshot {
 void openmac_counting_observe_wifi(const uint8_t *mac, int8_t rssi_dbm, uint8_t channel, uint64_t ts_ms);
 void openmac_counting_observe_ble(const uint8_t *mac, bool ble_addr_random, int8_t rssi_dbm, uint8_t channel,
                                   uint64_t ts_ms);
+void openmac_esphome_hooks_init(void);
 void openmac_counting_get_snapshot(uint64_t ts_ms, OpenmacCountingSnapshot *out);
 
 }  // extern "C"
@@ -28,6 +29,8 @@ namespace esphome {
 namespace openmac_counting {
 
 static const char *const TAG = "openmac_counting";
+
+void OpenMacCounting::setup() { openmac_esphome_hooks_init(); }
 
 void OpenMacCounting::observe_wifi(const uint8_t mac[6], int8_t rssi_dbm, uint8_t channel) {
   openmac_counting_observe_wifi(mac, rssi_dbm, channel, static_cast<uint64_t>(millis()));

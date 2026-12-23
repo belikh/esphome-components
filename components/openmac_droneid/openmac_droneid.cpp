@@ -16,6 +16,7 @@ struct OpenmacDroneIdStatus {
 
 int openmac_droneid_feed_ble_ad(const uint8_t *data, size_t len);
 int openmac_droneid_feed_wifi_ie(const uint8_t *data, size_t len);
+void openmac_esphome_hooks_init(void);
 void openmac_droneid_get_status(OpenmacDroneIdStatus *out);
 
 }  // extern "C"
@@ -24,6 +25,8 @@ namespace esphome {
 namespace openmac_droneid {
 
 static const char *const TAG = "openmac_droneid";
+
+void OpenMacDroneId::setup() { openmac_esphome_hooks_init(); }
 
 bool OpenMacDroneId::feed_ble_ad(const uint8_t *data, size_t len) {
   return openmac_droneid_feed_ble_ad(data, len) != 0;
