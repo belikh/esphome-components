@@ -370,7 +370,7 @@ All 13 sibling components depend on ``openmac_wifi`` and target ``esp32s3`` with
 Docs
 ----
 
-Generated reference pages live in `docs/index.md <docs/index.md>`_ and publish to `docs.jupiter.au <https://docs.jupiter.au/esphome-components/>`_. Source files sit in ``docs-src/``.
+Generated reference pages live in `docs/README.md <docs/README.md>`_ and publish to `docs.jupiter.au <https://docs.jupiter.au/esphome-components/>`_. Source files sit in ``docs-src/``.
 
 |
 
