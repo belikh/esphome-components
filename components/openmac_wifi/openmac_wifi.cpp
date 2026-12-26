@@ -65,6 +65,10 @@ void OpenMacWiFi::setup() {
       return;
     }
 
+    if (esp_netif_get_handle_from_ifkey("WIFI_STA_DEF") == nullptr) {
+      esp_netif_create_default_wifi_sta();
+    }
+
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     err = esp_wifi_init(&cfg);
     if (err != ESP_OK) {
@@ -73,14 +77,44 @@ void OpenMacWiFi::setup() {
       return;
     }
 
+    esp_wifi_set_channel(this->channel_, WIFI_SECOND_CHAN_NONE);
     if (this->mode_ == 0) {
       openmac_wifi_set_mesh_mode(this->mesh_id_.c_str(), this->mesh_passphrase_.c_str(), this->mesh_is_root_);
-    } else {
-      esp_wifi_set_channel(this->channel_, WIFI_SECOND_CHAN_NONE);
-      esp_wifi_start();
     }
+    esp_wifi_start();
   } else if (this->mode_ == 0) {
+    esp_wifi_set_channel(this->channel_, WIFI_SECOND_CHAN_NONE);
     openmac_wifi_set_mesh_mode(this->mesh_id_.c_str(), this->mesh_passphrase_.c_str(), this->mesh_is_root_);
+  }
+}
+
+void OpenMacWiFi::loop() {
+  if (this->mode_ != 0) {
+    return;
+  }
+  const bool now = openmac_wifi_is_mesh_connected();
+  if (!this->state_published_) {
+    this->state_published_ = true;
+    this->last_mesh_connected_ = now;
+    if (this->mesh_connected_sensor_ != nullptr) {
+      this->mesh_connected_sensor_->publish_state(now);
+    }
+    if (now) {
+      this->mesh_connected_callbacks_.call();
+    }
+    return;
+  }
+  if (now != this->last_mesh_connected_) {
+    this->last_mesh_connected_ = now;
+    ESP_LOGI(TAG, "802.11s mesh peer link: %s", now ? "CONNECTED" : "DISCONNECTED");
+    if (this->mesh_connected_sensor_ != nullptr) {
+      this->mesh_connected_sensor_->publish_state(now);
+    }
+    if (now) {
+      this->mesh_connected_callbacks_.call();
+    } else {
+      this->mesh_disconnected_callbacks_.call();
+    }
   }
 }
 
@@ -88,6 +122,9 @@ void OpenMacWiFi::dump_config() {
   ESP_LOGCONFIG(TAG, "esp32-open-mac Wi-Fi:");
   ESP_LOGCONFIG(TAG, "  PHY Version: %s", get_phy_version_str());
   ESP_LOGCONFIG(TAG, "  Mode: %u, Channel: %u", static_cast<unsigned>(this->mode_), static_cast<unsigned>(this->channel_));
+  if (this->mode_ == 0) {
+    ESP_LOGCONFIG(TAG, "  802.11s Mesh ID: %s (Root: %s)", this->mesh_id_.c_str(), this->mesh_is_root_ ? "YES" : "NO");
+  }
   ESP_LOGCONFIG(TAG, "  Zero-blob build: YES");
 }
 

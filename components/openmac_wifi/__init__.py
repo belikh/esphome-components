@@ -8,10 +8,18 @@ from pathlib import Path
 import shutil
 import subprocess
 
+from esphome import automation
 import esphome.codegen as cg
-from esphome.components import esp32
+from esphome.components import binary_sensor, esp32
 import esphome.config_validation as cv
-from esphome.const import CONF_ID, CONF_MODE, CONF_PATH, CONF_REF
+from esphome.const import (
+    CONF_ID,
+    CONF_MODE,
+    CONF_PATH,
+    CONF_REF,
+    CONF_TRIGGER_ID,
+    ENTITY_CATEGORY_DIAGNOSTIC,
+)
 from esphome.core import CORE, EsphomeError
 from esphome.helpers import write_file_if_changed
 
@@ -19,6 +27,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CODEOWNERS = ["@belikh"]
 DEPENDENCIES = ["esp32"]
+AUTO_LOAD = ["binary_sensor"]
 
 CONF_REPO = "repo"
 CONF_CHANNEL = "channel"
@@ -30,6 +39,9 @@ CONF_COEX_PTI = "coex_pti"
 CONF_MESH_ID = "mesh_id"
 CONF_MESH_PASSPHRASE = "mesh_passphrase"
 CONF_MESH_ROOT = "mesh_root"
+CONF_MESH_CONNECTED = "mesh_connected"
+CONF_ON_MESH_CONNECTED = "on_mesh_connected"
+CONF_ON_MESH_DISCONNECTED = "on_mesh_disconnected"
 
 DEFAULT_OPENMAC_REPO = "https://github.com/belikh/esp32-open-mac.git"
 DEFAULT_OPENMAC_REF = "main"
@@ -43,6 +55,12 @@ MODES = {
 
 openmac_wifi_ns = cg.esphome_ns.namespace("openmac_wifi")
 OpenMacWiFi = openmac_wifi_ns.class_("OpenMacWiFi", cg.Component)
+MeshConnectedTrigger = openmac_wifi_ns.class_(
+    "MeshConnectedTrigger", automation.Trigger.template()
+)
+MeshDisconnectedTrigger = openmac_wifi_ns.class_(
+    "MeshDisconnectedTrigger", automation.Trigger.template()
+)
 
 
 def _validate_path_or_repo(config: dict) -> dict:
@@ -76,6 +94,21 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_MESH_ID, default="openmac-mesh"): cv.string_strict,
             cv.Optional(CONF_MESH_PASSPHRASE, default=""): cv.string_strict,
             cv.Optional(CONF_MESH_ROOT, default=False): cv.boolean,
+            cv.Optional(CONF_MESH_CONNECTED): binary_sensor.binary_sensor_schema(
+                entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+            ),
+            cv.Optional(CONF_ON_MESH_CONNECTED): automation.validate_automation(
+                {
+                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(MeshConnectedTrigger),
+                }
+            ),
+            cv.Optional(CONF_ON_MESH_DISCONNECTED): automation.validate_automation(
+                {
+                    cv.GenerateID(CONF_TRIGGER_ID): cv.declare_id(
+                        MeshDisconnectedTrigger
+                    ),
+                }
+            ),
         }
     ).extend(cv.COMPONENT_SCHEMA),
     cv.only_on_esp32,
@@ -326,3 +359,15 @@ async def to_code(config: dict) -> None:
     cg.add(var.set_channel(config[CONF_CHANNEL]))
     cg.add(var.set_mesh_config(config[CONF_MESH_ID], config[CONF_MESH_PASSPHRASE], config[CONF_MESH_ROOT]))
     cg.add(var.set_standalone_init("wifi" not in CORE.config))
+
+    if CONF_MESH_CONNECTED in config:
+        sens = await binary_sensor.new_binary_sensor(config[CONF_MESH_CONNECTED])
+        cg.add(var.set_mesh_connected_sensor(sens))
+
+    for conf in config.get(CONF_ON_MESH_CONNECTED, []):
+        trig = cg.new_Pvariable(conf[CONF_TRIGGER_ID], var)
+        await automation.build_automation(trig, [], conf)
+
+    for conf in config.get(CONF_ON_MESH_DISCONNECTED, []):
+        trig = cg.new_Pvariable(conf[CONF_TRIGGER_ID], var)
+        await automation.build_automation(trig, [], conf)

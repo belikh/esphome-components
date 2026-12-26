@@ -302,6 +302,10 @@ openmac_wifi
      - Program hardware PTI coexistence registers. Defaults to ``true`` on ``esp32s3`` and ``false`` on ``esp32``.
    * - |cfg-l| |cfg-d| ``mesh_id``, ``mesh_passphrase``, ``mesh_root``
      - 802.11s Mesh ID, SAE passphrase, and root RANN flag when ``mode: MESH`` is selected.
+   * - |sen-l| |sen-d| ``mesh_connected``
+     - Optional diagnostic binary sensor tracking live 802.11s mesh peer link state.
+   * - |cfg-l| |cfg-d| ``on_mesh_connected``, ``on_mesh_disconnected``
+     - Optional ESPHome automation triggers fired when the 802.11s mesh peer link comes up or drops.
 
 `examples/openmac_wifi_esp32s3.yaml <examples/openmac_wifi_esp32s3.yaml>`_ is a complete ESP32-S3 device configuration.
 
